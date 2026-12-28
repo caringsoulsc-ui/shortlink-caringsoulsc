@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Short Link — Sistem Informasi Kelas C</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="/assets/config.js"></script>
+</head>
+<body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- HEADER (Sesuai caringsoulsc.my.id) -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-30 shadow-xs h-[72px]">
+    <div class="max-w-6xl mx-auto px-4 h-full flex items-center justify-between gap-3">
+      <a href="https://caringsoulsc.my.id/index.html" class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-sky-700 p-1.5 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
+          <img src="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" alt="Logo" class="w-full h-full object-contain" />
+        </div>
+        <div class="min-w-0">
+          <span class="block font-bold text-slate-900 text-sm sm:text-base tracking-tight truncate leading-tight">
+            Short Link Kelas C
+          </span>
+          <p class="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+            Ilmu Keperawatan S1 &middot; FITKes Unjani
+          </p>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-2">
+        <a href="https://caringsoulsc.my.id/dashboard.html"
+           class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-200 transition">
+          <i class="fa-solid fa-table-cells-large"></i>
+          Menu Utama
+        </a>
+        <button type="button" onclick="openDrawer()" aria-label="Buka Menu"
+          class="w-10 h-10 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-200 flex items-center justify-center transition">
+          <i class="fa-solid fa-bars text-base"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DRAWER NAVIGASI -->
+  <div id="menuBackdrop" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40"></div>
+  <aside id="menuDrawer" class="fixed top-0 right-0 bottom-0 w-72 max-w-[85vw] bg-white z-50 shadow-2xl border-l border-slate-200 transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="h-[72px] px-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+      <div class="font-bold text-slate-900 text-sm">Navigasi Short Link</div>
+      <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <nav class="p-3 space-y-1 text-sm flex-1 overflow-y-auto">
+      <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sky-50 text-sky-700 font-semibold">
+        <i class="fa-solid fa-link w-4 text-center"></i> Kelola Short Link
+      </a>
+      <a href="https://caringsoulsc.my.id/dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700">
+        <i class="fa-solid fa-table-cells-large w-4 text-center"></i> Dashboard Portal
+      </a>
+      <a href="https://caringsoulsc.my.id/profil.html" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700">
+        <i class="fa-solid fa-user-pen w-4 text-center"></i> Profil Saya
+      </a>
+    </nav>
+    <div id="drawerUserBox" class="p-4 border-t border-slate-100 text-xs text-slate-500"></div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- AUTH GATE (jika belum login SSO) -->
+    <section id="authGate" class="hidden max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-center shadow-sm mt-8">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-lock text-sky-700 text-xl"></i>
+      </div>
+      <h1 class="text-lg font-bold text-slate-900">Login SSO Diperlukan</h1>
+      <p class="text-sm text-slate-500 mt-1.5">
+        Silakan masuk menggunakan akun <strong>Sistem Informasi Kelas C</strong> untuk membuat dan mengelola short link <code>s.caringsoulsc.my.id</code>.
+      </p>
+      <a id="ssoLoginBtn" href="https://caringsoulsc.my.id/login.html"
+         class="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold transition">
+        <i class="fa-solid fa-right-to-bracket"></i>
+        Masuk via SSO Kelas C
+      </a>
+    </section>
+
+    <!-- DASHBOARD AREA -->
+    <section id="appArea" class="hidden space-y-6">
+
+      <!-- Alert Toast / Banner -->
+      <div id="alertBox" class="hidden rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5"></div>
+
+      <!-- Heading -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Pembuat Short Link
+          </h1>
+          <p class="text-sm text-slate-500 mt-0.5">
+            Buat tautan pendek resmi di domain <span class="font-semibold text-sky-700">s.caringsoulsc.my.id</span>
+          </p>
+        </div>
+        <div id="userBadge" class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-600 shadow-xs">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          <span id="userNameText" class="font-semibold text-slate-800">Memuat...</span>
+        </div>
+      </div>
+
+      <!-- FORM BUAT SHORT LINK -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+        <h2 class="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles text-sky-600"></i>
+          Buat Tautan Baru
+        </h2>
+
+        <form id="createForm" class="space-y-4">
+          <div class="grid md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">URL Tujuan *</label>
+              <input id="targetUrl" type="url" required placeholder="https://docs.google.com/forms/..."
+                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Judul / Keterangan (Opsional)</label>
+              <input id="linkTitle" type="text" maxlength="120" placeholder="Contoh: Form Presensi Kuliah"
+                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alias Custom *</label>
+            <div class="flex rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500 bg-white">
+              <span class="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs sm:text-sm text-slate-500 font-medium flex items-center">
+                s.caringsoulsc.my.id/
+              </span>
+              <input id="aliasInput" type="text" required placeholder="presensi-keperawatan"
+                class="flex-1 px-3 py-2.5 text-sm focus:outline-none" />
+            </div>
+            <p id="aliasHint" class="text-[11px] text-slate-400 mt-1">
+              Gunakan huruf kecil, angka, tanda strip (-), atau underscore (_).
+            </p>
+          </div>
+
+          <!-- PILIHAN MODE PENGALIHAN (Default: SPLASH) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-slate-700">Mode Pengalihan</label>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <label class="relative flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all
+                            has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50/70 has-[:checked]:ring-1 has-[:checked]:ring-sky-600
+                            border-slate-200 bg-white hover:border-sky-300">
+                <input type="radio" name="redirect_mode" value="splash" checked
+                       class="mt-0.5 h-4 w-4 text-sky-600 focus:ring-sky-500 border-slate-300" />
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-slate-800">Splash Page</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Default</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Halaman transisi singkat (3 detik) menampilkan tujuan &amp; branding sebelum redirect.
+                  </p>
+                </div>
+              </label>
+
+              <label class="relative flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all
+                            has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50/70 has-[:checked]:ring-1 has-[:checked]:ring-sky-600
+                            border-slate-200 bg-white hover:border-sky-300">
+                <input type="radio" name="redirect_mode" value="direct"
+                       class="mt-0.5 h-4 w-4 text-sky-600 focus:ring-sky-500 border-slate-300" />
+                <div>
+                  <span class="text-sm font-semibold text-slate-800">Direct Redirect</span>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Langsung lempar pengunjung ke URL tujuan (HTTP 302) tanpa jeda.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-1 flex items-center justify-end gap-2">
+            <button id="submitBtn" type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold transition shadow-xs">
+              <i class="fa-solid fa-plus"></i>
+              <span>Buat Short Link</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- DAFTAR SHORT LINK -->
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-list text-sky-600"></i>
+            Daftar Short Link
+          </h2>
+          <div class="flex items-center gap-2">
+            <input id="searchInput" type="text" placeholder="Cari alias / judul..."
+              class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+            <button onclick="loadLinks()" title="Muat Ulang"
+              class="w-8 h-8 rounded-xl border border-slate-200 hover:bg-sky-50 text-slate-600 hover:text-sky-700 flex items-center justify-center transition">
+              <i class="fa-solid fa-rotate-right text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="px-5 py-3">Short Link</th>
+                <th class="px-4 py-3">Tujuan</th>
+                <th class="px-4 py-3">Mode</th>
+                <th class="px-4 py-3 text-center">Klik</th>
+                <th class="px-4 py-3 text-center">Status</th>
+                <th class="px-5 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="linksTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <tr>
+                <td colspan="6" class="px-5 py-10 text-center text-slate-400">
+                  Memuat data short link...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- FOOTER (Sesuai caringsoulsc.my.id) -->
+  <footer class="bg-slate-900 text-slate-300 mt-auto border-t border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div>
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-800 border border-sky-600/40 p-1.5 flex items-center justify-center flex-shrink-0">
+            <img src="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" alt="Logo" class="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div class="text-sm font-bold text-white leading-tight">Sistem Informasi Kelas C</div>
+            <div class="text-[11px] text-sky-300 mt-0.5">Ilmu Keperawatan S1</div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Fakultas Ilmu dan Teknologi Kesehatan (FITKes)<br />
+          Universitas Jenderal Achmad Yani (Unjani)
+        </p>
+      </div>
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-200 mb-3">Navigasi Portal</h3>
+        <ul class="space-y-2 text-xs text-slate-400">
+          <li><a href="https://caringsoulsc.my.id/index.html" class="hover:text-white transition">Beranda</a></li>
+          <li><a href="https://caringsoulsc.my.id/dashboard.html" class="hover:text-white transition">Menu Utama</a></li>
+          <li><a href="https://caringsoulsc.my.id/kas-kelas.html" class="hover:text-white transition">Kas Kelas</a></li>
+          <li><a href="https://caringsoulsc.my.id/profil.html" class="hover:text-white transition">Profil Saya</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-200 mb-3">Layanan Short Link</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Subdomain resmi <strong>s.caringsoulsc.my.id</strong> untuk tautan pendek akademik &amp; organisasi kelas berbasis SSO.
+        </p>
+      </div>
+    </div>
+    <div class="border-t border-slate-800/80 py-4 text-center text-[11px] text-slate-500">
+      &copy; 2026 Sistem Informasi Kelas C &middot; FITKes Unjani
+    </div>
+  </footer>
+
+  <script>
+    const CFG = window.SL_CONFIG || {};
+    let allLinks = [];
+    let sessionToken = '';
+    let currentUser = null;
+
+    function openDrawer() {
+      document.getElementById('menuBackdrop').classList.remove('hidden');
+      document.getElementById('menuDrawer').classList.remove('translate-x-full');
+    }
+    function closeDrawer() {
+      document.getElementById('menuBackdrop').classList.add('hidden');
+      document.getElementById('menuDrawer').classList.add('translate-x-full');
+    }
+
+    function showAlert(msg, type = 'success') {
+      const el = document.getElementById('alertBox');
+      const styles = type === 'error'
+        ? 'bg-rose-50 border-rose-200 text-rose-700'
+        : 'bg-emerald-50 border-emerald-200 text-emerald-700';
+      el.className = `rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5 ${styles}`;
+      el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'} mt-0.5"></i><span>${escapeHtml(msg)}</span>`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function readSsoFromBrowser() {
+      // Ambil token/user dari URL parameter (?sso_token=...) atau localStorage caringsoulsc.my.id
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlToken = urlParams.get('sso_token');
+      if (urlToken) {
+        localStorage.setItem('cs_session_token', urlToken);
+        urlParams.delete('sso_token');
+        const cleanUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+        window.history.replaceState({}, '', cleanUrl);
+      }
+
+      sessionToken = localStorage.getItem('cs_session_token') || '';
+      try {
+        const rawUser = localStorage.getItem('cs_user') || localStorage.getItem('cs_session_user');
+        if (rawUser) currentUser = JSON.parse(rawUser);
+      } catch (_) {}
+
+      return Boolean(sessionToken);
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(CFG.SHORTLINK_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          ...payload,
+          session_token: sessionToken,
+          user_fallback: currentUser
+        })
+      });
+      return res.json();
+    }
+
+    function init() {
+      const hasSession = readSsoFromBrowser();
+      const loginBtn = document.getElementById('ssoLoginBtn');
+      const nextUrl = encodeURIComponent(window.location.href);
+      loginBtn.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
+
+      if (!hasSession) {
+        document.getElementById('authGate').classList.remove('hidden');
+        document.getElementById('appArea').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appArea').classList.remove('hidden');
+      document.getElementById('userNameText').textContent = (currentUser && (currentUser.name || currentUser.nama || currentUser.email)) || 'Terhubung SSO';
+      document.getElementById('drawerUserBox').textContent = `Login sebagai: ${document.getElementById('userNameText').textContent}`;
+      loadLinks();
+    }
+
+    async function loadLinks() {
+      const tbody = document.getElementById('linksTableBody');
+      try {
+        const data = await apiPost({ action: 'list' });
+        if (!data.ok) {
+          tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">${escapeHtml(data.error || 'Gagal memuat data.')}</td></tr>`;
+          return;
+        }
+        allLinks = data.items || [];
+        renderTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">Tidak dapat terhubung ke server Apps Script. Pastikan SHORTLINK_API_URL sudah diisi.</td></tr>`;
+      }
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = allLinks.filter(item =>
+        !q ||
+        String(item.alias).toLowerCase().includes(q) ||
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.target_url || '').toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('linksTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-slate-400">Belum ada short link yang dibuat.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const modeBadge = item.mode === 'direct'
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Direct</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">Splash</span>';
+        const statusBadge = item.is_active
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">Aktif</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">Nonaktif</span>';
+
+        return `
+          <tr class="hover:bg-sky-50/40 transition">
+            <td class="px-5 py-3.5">
+              <div class="font-semibold text-sky-700">/${escapeHtml(item.alias)}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(item.title || '-')}</div>
+            </td>
+            <td class="px-4 py-3.5 max-w-[220px] truncate text-slate-600" title="${escapeHtml(item.target_url)}">
+              ${escapeHtml(item.target_url)}
+            </td>
+            <td class="px-4 py-3.5">${modeBadge}</td>
+            <td class="px-4 py-3.5 text-center font-semibold text-slate-700">${item.clicks || 0}</td>
+            <td class="px-4 py-3.5 text-center">${statusBadge}</td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
+              <button onclick="copyUrl('${escapeHtml(item.short_url)}')" title="Salin Link"
+                class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 transition">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+              <button onclick="toggleMode('${escapeHtml(item.id)}', '${item.mode === 'direct' ? 'splash' : 'direct'}')" title="Ubah Mode Splash/Direct"
+                class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 transition">
+                <i class="fa-solid fa-repeat"></i>
+              </button>
+              <button onclick="deleteLink('${escapeHtml(item.id)}', '${escapeHtml(item.alias)}')" title="Hapus"
+                class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function copyUrl(url) {
+      navigator.clipboard.writeText(url).then(() => showAlert(`Berhasil disalin: ${url}`));
+    }
+
+    async function toggleMode(id, nextMode) {
+      const data = await apiPost({ action: 'update', id, mode: nextMode });
+      if (data.ok) {
+        showAlert(`Mode berhasil diubah ke ${nextMode.toUpperCase()}.`);
+        loadLinks();
+      } else {
+        showAlert(data.error || 'Gagal mengubah mode.', 'error');
+      }
+    }
+
+    async function deleteLink(id, alias) {
+      if (!confirm(`Hapus short link /${alias}?`)) return;
+      const data = await apiPost({ action: 'delete', id });
+      if (data.ok) {
+        showAlert('Short link berhasil dihapus.');
+        loadLinks();
+      } else {
+        showAlert(data.error || 'Gagal menghapus link.', 'error');
+      }
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderTable);
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      const mode = document.querySelector('input[name="redirect_mode"]:checked')?.value || 'splash';
+      const payload = {
+        action: 'create',
+        alias: document.getElementById('aliasInput').value.trim(),
+        target_url: document.getElementById('targetUrl').value.trim(),
+        title: document.getElementById('linkTitle').value.trim(),
+        mode
+      };
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      try {
+        const data = await apiPost(payload);
+        if (data.ok) {
+          showAlert(`Short link berhasil dibuat: ${data.item.short_url} (${data.item.mode})`);
+          e.target.reset();
+          loadLinks();
+        } else {
+          showAlert(data.error || 'Gagal membuat short link.', 'error');
+        }
+      } catch (err) {
+        showAlert('Terjadi kesalahan koneksi ke server.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
