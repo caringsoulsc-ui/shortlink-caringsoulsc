@@ -239,7 +239,6 @@
     </section>
   </main>
 
-  <!-- FOOTER (Sesuai caringsoulsc.my.id) -->
   <!-- FOOTER FORMAL INSTANSI (Sesuai caringsoulsc.my.id) -->
   <footer class="bg-slate-900 text-slate-300 mt-auto border-t border-slate-800">
     <div class="max-w-6xl mx-auto px-4 py-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -317,7 +316,6 @@
     }
 
     function readSsoFromBrowser() {
-      // Ambil token/user dari URL parameter (?sso_token=...) atau localStorage caringsoulsc.my.id
       const urlParams = new URLSearchParams(window.location.search);
       const urlToken = urlParams.get('sso_token');
       if (urlToken) {
@@ -346,7 +344,13 @@
           user_fallback: currentUser
         })
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch (_) {
+        return { ok: false, error: 'Respons server tidak valid atau sedang dimuat. Silakan coba lagi.', _transient: true };
+      }
       if (
         data &&
         data.ok === false &&
@@ -420,10 +424,16 @@
       const tbody = document.getElementById('linksTableBody');
       try {
         const data = await apiPost({ action: 'list' });
+        if (data && data._transient) {
+          tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-amber-700">${escapeHtml(data.error)}</td></tr>`;
+          showAlert(data.error, 'error');
+          return;
+        }
         if (!data.ok) {
           tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">${escapeHtml(data.error || 'Gagal memuat data.')}</td></tr>`;
           return;
         }
+        sessionStorage.removeItem('cs_sso_bounce_ts');
         allLinks = data.items || [];
         renderTable();
       } catch (err) {
