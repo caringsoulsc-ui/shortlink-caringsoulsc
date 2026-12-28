@@ -2,7 +2,12 @@ export async function onRequest(context) {
   const { request, env, params } = context;
   const segments = params.path || [];
   const rawPath = segments.join('/');
-  const alias = decodeURIComponent(rawPath).trim().toLowerCase();
+  let alias = '';
+  try {
+    alias = decodeURIComponent(rawPath).trim().toLowerCase();
+  } catch (_) {
+    return serveErrorPage(context, '404.html', 404);
+  }
 
   // Biarkan file statis & halaman utama dashboard tetap dilayani oleh Cloudflare Pages
   if (
@@ -24,7 +29,7 @@ export async function onRequest(context) {
 
   // Cek cache edge singkat (60 detik) agar tidak membebani kuota GAS
   const cache = caches.default;
-  const cacheKey = new Request(`https://cache.internal/sl-v1/${alias}`);
+  const cacheKey = new Request(`https://cache.internal/sl-v2/${alias}`);
   let linkData = null;
 
   try {
@@ -74,7 +79,7 @@ export async function onRequest(context) {
       const cacheRes = new Response(JSON.stringify(linkData), {
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=60'
+          'Cache-Control': 'public, max-age=15'
         }
       });
       context.waitUntil(cache.put(cacheKey, cacheRes));
