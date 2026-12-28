@@ -119,7 +119,9 @@ function renderSplashPage(link) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mengalihkan ke ${safeHost} — Short Link Kelas C</title>
-  <link rel="icon" type="image/png" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
+  <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon-shortlink.png?v=6" />
+  <link rel="apple-touch-icon" href="/assets/favicon-shortlink.png?v=6" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
 </head>
