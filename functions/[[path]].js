@@ -119,6 +119,7 @@ function renderSplashPage(link) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mengalihkan ke ${safeHost} — Short Link Kelas C</title>
+  <link rel="icon" type="image/png" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
 </head>
@@ -158,7 +159,7 @@ function renderSplashPage(link) {
       <h1 class="text-xl font-bold text-slate-900">${safeTitle}</h1>
       <p class="text-sm text-slate-500 mt-2">
         Kamu akan diarahkan otomatis ke <span class="font-semibold text-slate-700">${safeHost}</span> dalam
-        <span id="countdown" class="font-bold text-sky-600">3</span> detik.
+        <span id="countdown" class="font-bold text-sky-600">20</span> detik.
       </p>
 
       <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-5">
@@ -189,11 +190,11 @@ function renderSplashPage(link) {
 
   <script>
     const target = ${JSON.stringify(link.target_url)};
-    let sec = 3;
+    let sec = 20;
     const cd = document.getElementById('countdown');
     const bar = document.getElementById('bar');
     requestAnimationFrame(() => {
-      bar.style.transitionDuration = '3s';
+      bar.style.transitionDuration = '20s';
       bar.style.width = '0%';
     });
     const timer = setInterval(() => {
