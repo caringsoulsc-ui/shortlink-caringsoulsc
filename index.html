@@ -364,11 +364,22 @@
     }
 
     function forceSsoRelogin() {
+      const now = Date.now();
+      const lastBounce = Number(sessionStorage.getItem('cs_sso_bounce_ts') || '0');
       localStorage.removeItem('cs_session_token');
       localStorage.removeItem('cs_user');
       localStorage.removeItem('cs_session_user');
       sessionToken = '';
       currentUser = null;
+
+      // Cegah loop redirect bolak-balik jika SSO backend menolak token
+      if (now - lastBounce < 15000) {
+        document.getElementById('appArea')?.classList.add('hidden');
+        document.getElementById('authGate')?.classList.remove('hidden');
+        showAlert('Sesi SSO tidak terverifikasi oleh server Short Link. Silakan klik Masuk via SSO Kelas C untuk mencoba ulang.', 'error');
+        return;
+      }
+      sessionStorage.setItem('cs_sso_bounce_ts', String(now));
       const nextUrl = encodeURIComponent(window.location.href);
       window.location.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
     }
