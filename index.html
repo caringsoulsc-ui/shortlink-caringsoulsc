@@ -4,9 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Short Link — Sistem Informasi Kelas C</title>
+  <link rel="icon" type="image/png" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
+  <link rel="apple-touch-icon" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="/assets/config.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -61,9 +64,6 @@
       </a>
       <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sky-50 text-sky-700 font-semibold transition">
         <i class="fa-solid fa-link w-4 text-center"></i> Short Link Kelas C
-      </a>
-      <a href="https://caringsoulsc.my.id/kas-kelas.html" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition">
-        <i class="fa-solid fa-wallet w-4 text-center text-slate-400"></i> Kas Kelas
       </a>
       <a href="https://caringsoulsc.my.id/profil.html" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 transition">
         <i class="fa-solid fa-user w-4 text-center text-slate-400"></i> Profil Saya
@@ -166,7 +166,7 @@
                     <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Default</span>
                   </div>
                   <p class="text-xs text-slate-500 mt-0.5">
-                    Halaman transisi singkat (3 detik) menampilkan tujuan &amp; branding sebelum redirect.
+                    Halaman transisi 20 detik menampilkan tujuan &amp; branding sebelum redirect.
                   </p>
                 </div>
               </label>
@@ -187,10 +187,11 @@
           </div>
 
           <div class="pt-1 flex items-center justify-end gap-2">
+            <button id="cancelEditBtn" type="button" onclick="cancelEditMode()" class="hidden px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Batal Edit</button>
             <button id="submitBtn" type="submit"
               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold transition shadow-xs">
               <i class="fa-solid fa-plus"></i>
-              <span>Buat Short Link</span>
+              <span id="submitBtnText">Buat Short Link</span>
             </button>
           </div>
         </form>
@@ -291,6 +292,8 @@
     let allLinks = [];
     let sessionToken = '';
     let currentUser = null;
+    let editingLinkId = null;
+    let activeQrUrl = "";
 
     function openDrawer() {
       document.getElementById('menuBackdrop').classList.remove('hidden');
@@ -537,6 +540,14 @@
                 class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 transition">
                 <i class="fa-regular fa-copy"></i>
               </button>
+              <button onclick="showTableQr('${escapeHtml(item.short_url)}', '${escapeHtml(item.alias)}')" title="Lihat / Unduh QR Code"
+                class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-violet-100 text-slate-600 hover:text-violet-700 transition">
+                <i class="fa-solid fa-qrcode"></i>
+              </button>
+              <button onclick="editLink('${escapeHtml(item.id)}')" title="Edit Short Link"
+                class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition">
+                <i class="fa-regular fa-pen-to-square"></i>
+              </button>
               <button onclick="toggleMode('${escapeHtml(item.id)}', '${item.mode === 'direct' ? 'splash' : 'direct'}')" title="Ubah Mode Splash/Direct"
                 class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 transition">
                 <i class="fa-solid fa-repeat"></i>
@@ -550,8 +561,80 @@
       }).join('');
     }
 
-    function copyUrl(url) {
-      navigator.clipboard.writeText(url).then(() => showAlert(`Berhasil disalin: ${url}`));
+    async function copyUrl(url) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(url);
+        else {
+          const temp = document.createElement('textarea'); temp.value = url; temp.style.position = 'fixed'; temp.style.opacity = '0';
+          document.body.appendChild(temp); temp.select();
+          const ok = document.execCommand('copy'); temp.remove();
+          if (!ok) throw new Error('Gagal menyalin link.');
+        }
+        showAlert('Link berhasil disalin ke clipboard.');
+      } catch (err) { showAlert('Link gagal disalin. Silakan salin secara manual.', 'error'); }
+    }
+
+    function makeQr(containerId, url) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = '';
+      if (typeof QRCode === 'undefined') {
+        box.innerHTML = '<p class="text-xs text-rose-600">Library QR Code gagal dimuat. Periksa koneksi internet.</p>';
+        return;
+      }
+      new QRCode(box, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
+    }
+    function getQrCanvas(containerId) {
+      const box = document.getElementById(containerId);
+      return box?.querySelector('canvas') || null;
+    }
+    function downloadQr(containerId, alias) {
+      const canvas = getQrCanvas(containerId);
+      if (!canvas) { showAlert('QR Code belum siap diunduh.', 'error'); return; }
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = `QR-${String(alias || 'shortlink').replace(/[^a-z0-9_-]/gi, '-')}.png`;
+      document.body.appendChild(link); link.click(); link.remove();
+      showAlert('QR Code berhasil diunduh.');
+    }
+    function showResultModal(item, wasEdit = false) {
+      activeQrUrl = item.short_url;
+      document.getElementById('resultTitle').textContent = wasEdit ? 'Short link berhasil diperbarui!' : 'Short link berhasil dibuat!';
+      document.getElementById('resultDescription').textContent = 'Link dan QR Code sudah siap digunakan.';
+      const a = document.getElementById('resultShortUrl'); a.href = item.short_url; a.textContent = item.short_url;
+      makeQr('resultQr', item.short_url);
+      const modal = document.getElementById('resultModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeResultModal() { const m=document.getElementById('resultModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function copyResultUrl() { copyUrl(activeQrUrl); }
+    function downloadResultQr() { downloadQr('resultQr', activeQrUrl.split('/').pop()); }
+    function showTableQr(url, alias) {
+      activeQrUrl = url; document.getElementById('qrModalTitle').textContent = `QR Code /${alias}`;
+      document.getElementById('tableQrUrl').textContent = url; makeQr('tableQr', url);
+      const m=document.getElementById('qrModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeQrModal() { const m=document.getElementById('qrModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function downloadTableQr() { downloadQr('tableQr', activeQrUrl.split('/').pop()); }
+
+    function editLink(id) {
+      const item = allLinks.find(x => String(x.id) === String(id));
+      if (!item) { showAlert('Data short link tidak ditemukan.', 'error'); return; }
+      editingLinkId = item.id;
+      document.getElementById('targetUrl').value = item.target_url || '';
+      document.getElementById('linkTitle').value = item.title || '';
+      document.getElementById('aliasInput').value = item.alias || '';
+      document.querySelector(`input[name="redirect_mode"][value="${item.mode === 'direct' ? 'direct' : 'splash'}"]`).checked = true;
+      document.getElementById('submitBtnText').textContent = 'Simpan Perubahan';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.querySelector('#submitBtn i').className = 'fa-solid fa-floppy-disk';
+      document.querySelector('#createForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showAlert(`Mode edit aktif untuk /${item.alias}. Ubah data lalu klik Simpan Perubahan.`, 'success');
+    }
+    function cancelEditMode() {
+      editingLinkId = null;
+      document.getElementById('createForm').reset();
+      document.getElementById('submitBtnText').textContent = 'Buat Short Link';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.querySelector('#submitBtn i').className = 'fa-solid fa-plus';
     }
 
     async function toggleMode(id, nextMode) {
@@ -583,31 +666,35 @@
       const btn = document.getElementById('submitBtn');
       const mode = document.querySelector('input[name="redirect_mode"]:checked')?.value || 'splash';
       const payload = {
-        action: 'create',
+        action: editingLinkId ? 'update' : 'create',
+        ...(editingLinkId ? { id: editingLinkId } : {}),
         alias: document.getElementById('aliasInput').value.trim(),
         target_url: document.getElementById('targetUrl').value.trim(),
         title: document.getElementById('linkTitle').value.trim(),
         mode
       };
-      btn.disabled = true;
-      btn.classList.add('opacity-60');
+      btn.disabled = true; btn.classList.add('opacity-60');
       const originalButtonHtml = btn.innerHTML;
-      btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i><span>Membuat...</span>';
+      btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i><span>Menyimpan...</span>';
       try {
         const data = await apiPost(payload);
         if (data.ok) {
-          showAlert(`Short link berhasil dibuat: ${data.item.short_url} (${data.item.mode})`);
-          e.target.reset();
-          loadLinks();
-        } else {
-          showAlert(data.error || 'Gagal membuat short link.', 'error');
-        }
+          const wasEdit = Boolean(editingLinkId);
+          const savedItem = wasEdit
+            ? { ...allLinks.find(x => String(x.id) === String(editingLinkId)), ...payload,
+                short_url: `${location.origin}/${payload.alias}`, alias: payload.alias, target_url: payload.target_url, title: payload.title || payload.alias, mode }
+            : data.item;
+          cancelEditMode();
+          await loadLinks();
+          showAlert(wasEdit ? 'Short link berhasil diperbarui.' : 'Short link berhasil dibuat.');
+          showResultModal(savedItem, wasEdit);
+        } else showAlert(data.error || 'Gagal menyimpan short link.', 'error');
       } catch (err) {
         showAlert(err.message || 'Terjadi kesalahan koneksi ke server.', 'error');
       } finally {
-        btn.disabled = false;
-        btn.classList.remove('opacity-60');
-        btn.innerHTML = originalButtonHtml;
+        btn.disabled = false; btn.classList.remove('opacity-60'); btn.innerHTML = originalButtonHtml;
+        document.getElementById('submitBtnText').textContent = editingLinkId ? 'Simpan Perubahan' : 'Buat Short Link';
+        document.querySelector('#submitBtn i').className = editingLinkId ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-plus';
       }
     });
 
@@ -624,6 +711,41 @@
   </div>
 
   <!-- Konfirmasi internal, tidak memakai window.confirm() -->
+  <div id="resultModal" class="hidden fixed inset-0 z-[9998] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3"><i class="fa-solid fa-check text-xl"></i></div>
+          <h3 id="resultTitle" class="text-lg font-bold text-slate-900">Short link berhasil dibuat!</h3>
+          <p id="resultDescription" class="text-sm text-slate-500 mt-1">Short link siap digunakan.</p>
+        </div>
+        <button type="button" onclick="closeResultModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-2">
+        <a id="resultShortUrl" href="#" target="_blank" rel="noopener" class="min-w-0 flex-1 text-sm font-semibold text-sky-700 break-all"></a>
+        <button type="button" onclick="copyResultUrl()" class="shrink-0 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-sky-50"><i class="fa-regular fa-copy mr-1"></i>Salin</button>
+      </div>
+      <div class="mt-4 flex flex-col items-center">
+        <div id="resultQr" class="bg-white p-3 rounded-xl border border-slate-200"></div>
+        <p class="text-[11px] text-slate-500 mt-2">QR Code untuk membuka short link</p>
+      </div>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button type="button" onclick="copyResultUrl()" class="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-3 py-2.5 text-sm font-semibold"><i class="fa-regular fa-copy mr-1"></i>Salin Link</button>
+        <button type="button" onclick="downloadResultQr()" class="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh QR</button>
+      </div>
+      <button type="button" onclick="closeResultModal()" class="w-full mt-2 py-2 text-xs font-medium text-slate-500 hover:text-slate-800">Tutup</button>
+    </div>
+  </div>
+
+  <div id="qrModal" class="hidden fixed inset-0 z-[9997] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 text-center">
+      <div class="flex justify-between items-center"><h3 id="qrModalTitle" class="font-bold text-slate-900">QR Code Short Link</h3><button onclick="closeQrModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <div id="tableQr" class="inline-block bg-white border border-slate-200 rounded-xl p-3 mt-4"></div>
+      <p id="tableQrUrl" class="text-xs text-slate-500 break-all mt-3"></p>
+      <button onclick="downloadTableQr()" class="w-full mt-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh Barcode</button>
+    </div>
+  </div>
+
   <div id="confirmModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/40 backdrop-blur-[2px] items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5">
       <div class="flex items-start gap-3">
