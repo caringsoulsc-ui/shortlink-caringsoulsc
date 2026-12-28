@@ -387,6 +387,12 @@
     let realtimeTimer = null;
     let realtimeBusy = false;
     let lastRenderedSignature = '';
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    const IDLE_CHECK_INTERVAL_MS = 15000;
+    const IDLE_ACTIVITY_KEY = 'cs_shortlink_last_activity_v1';
+    let idleCheckTimer = null;
+    let lastActivityWrite = 0;
+    let idleLogoutStarted = false;
 
     // Setter defensif: mencegah error ketika elemen opsional tidak tersedia.
     function setText(id, value) {
@@ -493,6 +499,8 @@
       const urlToken = urlParams.get('sso_token');
       if (urlToken) {
         localStorage.setItem('cs_session_token', urlToken);
+        // Sesi baru dari SSO memulai ulang hitungan idle 30 menit.
+        localStorage.setItem(IDLE_ACTIVITY_KEY, String(Date.now()));
         urlParams.delete('sso_token');
         const cleanUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
         window.history.replaceState({}, '', cleanUrl);
@@ -562,6 +570,7 @@
       localStorage.removeItem('cs_session_token');
       localStorage.removeItem('cs_user');
       localStorage.removeItem('cs_session_user');
+      localStorage.removeItem(IDLE_ACTIVITY_KEY);
       sessionToken = '';
       currentUser = null;
 
@@ -577,13 +586,85 @@
       window.location.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
     }
 
-    function ssoLogout() {
+    function clearShortlinkSession() {
       localStorage.removeItem('cs_session_token');
       localStorage.removeItem('cs_user');
       localStorage.removeItem('cs_session_user');
+      localStorage.removeItem(IDLE_ACTIVITY_KEY);
       sessionToken = '';
       currentUser = null;
+      if (idleCheckTimer) clearInterval(idleCheckTimer);
+      idleCheckTimer = null;
+    }
+
+    function ssoLogout() {
+      clearShortlinkSession();
       window.location.href = `${CFG.SSO_LOGIN_URL}`;
+    }
+
+    function recordShortlinkActivity() {
+      if (!sessionToken || idleLogoutStarted) return;
+      const now = Date.now();
+      // Batasi penulisan localStorage agar aktivitas pointer tidak menulis terus-menerus.
+      if (now - lastActivityWrite < 10000) return;
+      lastActivityWrite = now;
+      try { localStorage.setItem(IDLE_ACTIVITY_KEY, String(now)); } catch (_) {}
+    }
+
+    function getLastShortlinkActivity() {
+      const value = Number(localStorage.getItem(IDLE_ACTIVITY_KEY) || '0');
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    function expireShortlinkIdleSession() {
+      if (idleLogoutStarted) return;
+      idleLogoutStarted = true;
+      clearShortlinkSession();
+      window.location.replace(CFG.SSO_LOGIN_URL);
+    }
+
+    function checkShortlinkIdleSession() {
+      if (!sessionToken || idleLogoutStarted) return;
+      const lastActivity = getLastShortlinkActivity();
+      if (!lastActivity) {
+        // Kompatibilitas untuk sesi yang dibuat sebelum fitur idle timeout dipasang.
+        const now = Date.now();
+        localStorage.setItem(IDLE_ACTIVITY_KEY, String(now));
+        lastActivityWrite = now;
+        return;
+      }
+      if (Date.now() - lastActivity >= IDLE_TIMEOUT_MS) {
+        expireShortlinkIdleSession();
+      }
+    }
+
+    function startIdleSessionMonitor() {
+      if (idleCheckTimer) clearInterval(idleCheckTimer);
+      const activityEvents = ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart', 'mousemove'];
+      activityEvents.forEach(eventName => {
+        window.addEventListener(eventName, recordShortlinkActivity, { passive: true });
+      });
+
+      // Jika timestamp belum ada, mulai hitungan dari saat sesi halaman ini aktif.
+      if (!getLastShortlinkActivity()) {
+        const now = Date.now();
+        localStorage.setItem(IDLE_ACTIVITY_KEY, String(now));
+        lastActivityWrite = now;
+      }
+      checkShortlinkIdleSession();
+      idleCheckTimer = setInterval(checkShortlinkIdleSession, IDLE_CHECK_INTERVAL_MS);
+
+      // Sinkronkan logout/perubahan aktivitas antar-tab pada origin Short Link.
+      window.addEventListener('storage', event => {
+        if (event.key === 'cs_session_token' && !event.newValue) {
+          expireShortlinkIdleSession();
+        } else if (event.key === IDLE_ACTIVITY_KEY) {
+          checkShortlinkIdleSession();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkShortlinkIdleSession();
+      });
     }
 
     function init() {
@@ -607,6 +688,7 @@
       if (authAction) {
         authAction.innerHTML = `<button type="button" onclick="ssoLogout()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition"><i class="fa-solid fa-right-from-bracket"></i> Keluar / Logout</button>`;
       }
+      startIdleSessionMonitor();
       loadLinks();
       startRealtimeUpdates();
     }
