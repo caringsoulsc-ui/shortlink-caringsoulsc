@@ -382,6 +382,16 @@
     let alertTimer = null;
     let apiRequestCount = 0;
     let confirmResolver = null;
+    let realtimeTimer = null;
+    let realtimeBusy = false;
+    let lastRenderedSignature = '';
+
+    // Setter defensif: mencegah error ketika elemen opsional tidak tersedia.
+    function setText(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value == null ? '' : String(value);
+      return el;
+    }
 
     function showAlert(msg, type = 'success') {
       const el = document.getElementById('alertBox');
@@ -449,9 +459,9 @@
 
     function askConfirm(message, title = 'Konfirmasi', acceptText = 'Ya, lanjutkan') {
       const modal = document.getElementById('confirmModal');
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
-      document.getElementById('confirmAccept').textContent = acceptText;
+      setText('confirmTitle', title);
+      setText('confirmMessage', message);
+      setText('confirmAccept', acceptText);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
 
@@ -495,7 +505,8 @@
       return Boolean(sessionToken);
     }
 
-    async function apiPost(payload) {
+    async function apiPost(payload, options = {}) {
+      const silent = Boolean(options.silent);
       const labels = {
         list: 'Memuat daftar shortlink...',
         create: 'Membuat shortlink...',
@@ -503,7 +514,7 @@
         delete: 'Menghapus shortlink...',
         check_alias: 'Memeriksa alias...'
       };
-      showLoading(labels[payload.action] || 'Menghubungi server...');
+      if (!silent) showLoading(labels[payload.action] || 'Menghubungi server...');
       try {
         const res = await fetch(CFG.SHORTLINK_API_URL, {
           method: 'POST',
@@ -539,7 +550,7 @@
         }
         return data;
       } finally {
-        hideLoading();
+        if (!silent) hideLoading();
       }
     }
 
@@ -577,7 +588,7 @@
       const hasSession = readSsoFromBrowser();
       const loginBtn = document.getElementById('ssoLoginBtn');
       const nextUrl = encodeURIComponent(window.location.href);
-      loginBtn.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
+      if (loginBtn) loginBtn.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
 
       if (!hasSession) {
         document.getElementById('authGate').classList.remove('hidden');
@@ -587,32 +598,61 @@
 
       document.getElementById('authGate').classList.add('hidden');
       document.getElementById('appArea').classList.remove('hidden');
-      document.getElementById('userNameText').textContent = (currentUser && (currentUser.name || currentUser.nama || currentUser.email)) || 'Terhubung SSO';
-      document.getElementById('drawerUserBox').textContent = `Login sebagai: ${document.getElementById('userNameText').textContent}`;
+      const displayName = (currentUser && (currentUser.name || currentUser.nama || currentUser.email)) || 'Terhubung SSO';
+      setText('userNameText', displayName);
+      setText('drawerUserBox', `Login sebagai: ${displayName}`);
       const authAction = document.getElementById('drawerAuthAction');
       if (authAction) {
         authAction.innerHTML = `<button type="button" onclick="ssoLogout()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition"><i class="fa-solid fa-right-from-bracket"></i> Keluar / Logout</button>`;
       }
       loadLinks();
+      startRealtimeUpdates();
     }
 
-    async function loadLinks() {
+    function linksSignature(items) {
+      return JSON.stringify((items || []).map(x => [x.id, x.alias, x.target_url, x.title, x.mode, x.is_active, x.clicks, x.updated_at]));
+    }
+
+    async function loadLinks(options = {}) {
+      const silent = Boolean(options.silent);
       const tbody = document.getElementById('linksTableBody');
+      if (!tbody) return;
       try {
-        const data = await apiPost({ action: 'list' });
-        if (!data.ok) {
-          tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">${escapeHtml(data.error || 'Gagal memuat data.')}</td></tr>`;
+        const data = await apiPost({ action: 'list' }, { silent });
+        if (!data || !data.ok) {
+          if (!silent) tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">${escapeHtml((data && data.error) || 'Gagal memuat data.')}</td></tr>`;
           return;
         }
-        allLinks = data.items || [];
-        renderTable();
+        const nextItems = Array.isArray(data.items) ? data.items : [];
+        const nextSignature = linksSignature(nextItems);
+        if (nextSignature !== lastRenderedSignature) {
+          allLinks = nextItems;
+          lastRenderedSignature = nextSignature;
+          renderTable();
+        }
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">Tidak dapat terhubung ke server Apps Script. Pastikan SHORTLINK_API_URL sudah diisi.</td></tr>`;
+        // Pada sinkronisasi latar belakang, pertahankan data lama dan jangan tampilkan error/flash.
+        if (!silent) tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">Tidak dapat terhubung ke server Apps Script. Pastikan SHORTLINK_API_URL sudah diisi.</td></tr>`;
       }
     }
 
+    function startRealtimeUpdates() {
+      if (realtimeTimer) clearInterval(realtimeTimer);
+      // Sinkronisasi berkala tanpa overlay, tanpa mengosongkan tabel, dan hanya render bila ada perubahan.
+      realtimeTimer = setInterval(async () => {
+        if (document.hidden || realtimeBusy || !sessionToken) return;
+        realtimeBusy = true;
+        try { await loadLinks({ silent: true }); }
+        finally { realtimeBusy = false; }
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && sessionToken && !realtimeBusy) loadLinks({ silent: true });
+      });
+    }
+
     function renderTable() {
-      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const search = document.getElementById('searchInput');
+      const q = ((search && search.value) || '').trim().toLowerCase();
       const filtered = allLinks.filter(item =>
         !q ||
         String(item.alias).toLowerCase().includes(q) ||
@@ -738,9 +778,10 @@
 
     function showResultModal(item, wasEdit = false) {
       activeQrUrl = item.short_url;
-      document.getElementById('resultTitle').textContent = wasEdit ? 'Short link berhasil diperbarui!' : 'Short link berhasil dibuat!';
-      document.getElementById('resultDescription').textContent = 'Link dan QR Code sudah siap digunakan.';
-      const a = document.getElementById('resultShortUrl'); a.href = item.short_url; a.textContent = item.short_url;
+      setText('resultTitle', wasEdit ? 'Short link berhasil diperbarui!' : 'Short link berhasil dibuat!');
+      setText('resultDescription', 'Link dan QR Code sudah siap digunakan.');
+      const a = document.getElementById('resultShortUrl');
+      if (a) { a.href = item.short_url || '#'; a.textContent = item.short_url || ''; }
       makeQr('resultQr', item.short_url);
       const modal = document.getElementById('resultModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -748,8 +789,8 @@
     function copyResultUrl() { copyUrl(activeQrUrl); }
     function downloadResultQr() { downloadQr('resultQr', activeQrUrl.split('/').pop()); }
     function showTableQr(url, alias) {
-      activeQrUrl = url; document.getElementById('qrModalTitle').textContent = `QR Code /${alias}`;
-      document.getElementById('tableQrUrl').textContent = url; makeQr('tableQr', url);
+      activeQrUrl = url; setText('qrModalTitle', `QR Code /${alias}`);
+      setText('tableQrUrl', url); makeQr('tableQr', url);
       const m=document.getElementById('qrModal'); m.classList.remove('hidden'); m.classList.add('flex');
     }
     function closeQrModal() { const m=document.getElementById('qrModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
@@ -763,7 +804,7 @@
       document.getElementById('linkTitle').value = item.title || '';
       document.getElementById('aliasInput').value = item.alias || '';
       document.querySelector(`input[name="redirect_mode"][value="${item.mode === 'direct' ? 'direct' : 'splash'}"]`).checked = true;
-      document.getElementById('submitBtnText').textContent = 'Simpan Perubahan';
+      setText('submitBtnText', 'Simpan Perubahan');
       document.getElementById('cancelEditBtn').classList.remove('hidden');
       document.querySelector('#submitBtn i').className = 'fa-solid fa-floppy-disk';
       document.querySelector('#createForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -772,7 +813,7 @@
     function cancelEditMode() {
       editingLinkId = null;
       document.getElementById('createForm').reset();
-      document.getElementById('submitBtnText').textContent = 'Buat Short Link';
+      setText('submitBtnText', 'Buat Short Link');
       document.getElementById('cancelEditBtn').classList.add('hidden');
       document.querySelector('#submitBtn i').className = 'fa-solid fa-plus';
     }
@@ -781,7 +822,7 @@
       const data = await apiPost({ action: 'update', id, mode: nextMode });
       if (data.ok) {
         showAlert(`Mode berhasil diubah ke ${nextMode.toUpperCase()}.`);
-        loadLinks();
+        loadLinks({ silent: true });
       } else {
         showAlert(data.error || 'Gagal mengubah mode.', 'error');
       }
@@ -793,13 +834,13 @@
       const data = await apiPost({ action: 'delete', id });
       if (data.ok) {
         showAlert('Short link berhasil dihapus.');
-        loadLinks();
+        loadLinks({ silent: true });
       } else {
         showAlert(data.error || 'Gagal menghapus link.', 'error');
       }
     }
 
-    document.getElementById('searchInput').addEventListener('input', renderTable);
+    document.getElementById('searchInput')?.addEventListener('input', renderTable);
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -825,19 +866,25 @@
         if (data.ok) {
           const wasEdit = Boolean(editingLinkId);
           const savedItem = data.item || (wasEdit
-            ? { ...allLinks.find(x => String(x.id) === String(editingLinkId)), ...payload,
+            ? { ...(allLinks.find(x => String(x.id) === String(editingLinkId)) || {}), ...payload,
                 short_url: `${location.origin}/${payload.alias}`, alias: payload.alias, target_url: payload.target_url, title: payload.title || payload.alias, mode }
-            : { ...payload, short_url: `${location.origin}/${payload.alias}` });
+            : { ...payload, id: `local-${Date.now()}`, is_active: true, clicks: 0, short_url: `${location.origin}/${payload.alias}` });
+          // Tampilkan hasil dari respons create/update langsung; tidak menunggu request list kedua.
+          if (wasEdit) allLinks = allLinks.map(x => String(x.id) === String(editingLinkId) ? { ...x, ...savedItem } : x);
+          else allLinks = [savedItem, ...allLinks];
+          lastRenderedSignature = linksSignature(allLinks);
+          renderTable();
           cancelEditMode();
-          await loadLinks();
           showAlert(wasEdit ? 'Short link berhasil diperbarui.' : 'Short link berhasil dibuat.');
           showResultModal(savedItem, wasEdit);
+          // Validasi/sinkronisasi server dilakukan di latar belakang tanpa mengganggu tampilan.
+          loadLinks({ silent: true });
         } else showAlert(data.error || 'Gagal menyimpan short link.', 'error');
       } catch (err) {
         showAlert(err.message || 'Terjadi kesalahan koneksi ke server.', 'error');
       } finally {
         btn.disabled = false; btn.classList.remove('opacity-60'); btn.innerHTML = originalButtonHtml;
-        document.getElementById('submitBtnText').textContent = editingLinkId ? 'Simpan Perubahan' : 'Buat Short Link';
+        setText('submitBtnText', editingLinkId ? 'Simpan Perubahan' : 'Buat Short Link');
         document.querySelector('#submitBtn i').className = editingLinkId ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-plus';
       }
     });
