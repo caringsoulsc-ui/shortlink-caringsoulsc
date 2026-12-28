@@ -4,12 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Short Link — Sistem Informasi Kelas C</title>
-  <link rel="icon" type="image/png" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
-  <link rel="apple-touch-icon" href="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon-shortlink.png" />
+  <link rel="apple-touch-icon" href="/assets/favicon-shortlink.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="/assets/config.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+    @keyframes toastIn { from { opacity:0; transform:translateY(-10px) translateX(8px) } to { opacity:1; transform:translateY(0) translateX(0) } }
+    @keyframes toastOut { to { opacity:0; transform:translateY(-8px) } }
+    button { transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, color .16s ease; }
+    button:active:not(:disabled) { transform:scale(.97); }
+    button:disabled { cursor:wait; }
+    #aliasInput[aria-invalid="true"] { color:#be123c; }
+    #aliasWrap:has(#aliasInput[aria-invalid="true"]) { border-color:#f43f5e; box-shadow:0 0 0 3px rgba(244,63,94,.10); }
+    .qr-art-card { background:linear-gradient(145deg,#0a274c,#124b78 58%,#0b6b91); border-radius:20px; padding:18px; box-shadow:0 14px 32px rgba(10,39,76,.20); }
+    .qr-art-inner { position:relative; background:#fff; border-radius:14px; padding:14px; border:1px solid rgba(255,255,255,.7); }
+  </style>
 </head>
 <body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -17,7 +28,7 @@
   <header class="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-30 shadow-xs h-[72px]">
     <div class="max-w-6xl mx-auto px-4 h-full flex items-center justify-between gap-3">
       <a href="https://caringsoulsc.my.id/index.html" class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-sky-700 p-1.5 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
+        <div class="w-10 h-10 rounded-xl bg-[#0a274c] p-1.5 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
           <img src="https://i.ibb.co.com/PGp4YX1c/25-20260210-175705-0000.png" alt="Logo" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
@@ -97,7 +108,8 @@
     <section id="appArea" class="hidden space-y-6">
 
       <!-- Alert Toast / Banner -->
-      <div id="alertBox" class="hidden rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5"></div>
+      <div id="alertBox" role="status" aria-live="polite"
+        class="hidden fixed top-4 right-4 z-[10050] w-[calc(100%-2rem)] sm:w-auto sm:min-w-[300px] sm:max-w-md rounded-xl border px-4 py-3 text-sm items-start gap-2.5 shadow-xl backdrop-blur-md transition-all duration-300"></div>
 
       <!-- Heading -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -139,14 +151,14 @@
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alias Custom *</label>
-            <div class="flex rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500 bg-white">
+            <div id="aliasWrap" class="flex rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500 bg-white transition-all">
               <span class="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs sm:text-sm text-slate-500 font-medium flex items-center">
                 s.caringsoulsc.my.id/
               </span>
               <input id="aliasInput" type="text" required placeholder="presensi-keperawatan"
                 class="flex-1 px-3 py-2.5 text-sm focus:outline-none" />
             </div>
-            <p id="aliasHint" class="text-[11px] text-slate-400 mt-1">
+            <p id="aliasHint" aria-live="polite" class="text-[11px] text-slate-400 mt-1">
               Gunakan huruf kecil, angka, tanda strip (-), atau underscore (_).
             </p>
           </div>
@@ -287,6 +299,69 @@
     </div>
   </footer>
 
+
+
+  <!-- Global loading overlay: satu overlay untuk semua request API -->
+  <div id="globalLoading" class="hidden fixed inset-0 z-[9998] bg-slate-950/35 backdrop-blur-[2px] flex items-center justify-center p-4" aria-live="polite" aria-busy="true">
+    <div class="w-full max-w-xs rounded-2xl bg-white shadow-2xl border border-slate-200 p-6 text-center">
+      <div class="mx-auto mb-4 h-11 w-11 rounded-full border-4 border-sky-100 border-t-sky-700 animate-spin"></div>
+      <p id="globalLoadingTitle" class="text-sm font-bold text-slate-900">Sedang memproses...</p>
+      <p id="globalLoadingText" class="mt-1 text-xs text-slate-500">Mohon tunggu sebentar.</p>
+    </div>
+  </div>
+
+  <!-- Konfirmasi internal, tidak memakai window.confirm() -->
+  <div id="resultModal" class="hidden fixed inset-0 z-[9998] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3"><i class="fa-solid fa-check text-xl"></i></div>
+          <h3 id="resultTitle" class="text-lg font-bold text-slate-900">Short link berhasil dibuat!</h3>
+          <p id="resultDescription" class="text-sm text-slate-500 mt-1">Short link siap digunakan.</p>
+        </div>
+        <button type="button" onclick="closeResultModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-2">
+        <a id="resultShortUrl" href="#" target="_blank" rel="noopener" class="min-w-0 flex-1 text-sm font-semibold text-sky-700 break-all"></a>
+        <button type="button" onclick="copyResultUrl()" class="shrink-0 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-sky-50"><i class="fa-regular fa-copy mr-1"></i>Salin</button>
+      </div>
+      <div class="mt-4 flex flex-col items-center">
+        <div class="qr-art-card"><div id="resultQr"></div><div class="text-center text-white mt-3"><div class="text-xs font-bold tracking-widest">SHORT LINK KELAS C</div><div class="text-[10px] text-sky-100 mt-1">Scan untuk mengunjungi tautan</div></div></div>
+        <p class="text-[11px] text-slate-500 mt-2">QR Code untuk membuka short link</p>
+      </div>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <button type="button" onclick="copyResultUrl()" class="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-3 py-2.5 text-sm font-semibold"><i class="fa-regular fa-copy mr-1"></i>Salin Link</button>
+        <button type="button" onclick="downloadResultQr()" class="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh QR</button>
+      </div>
+      <button type="button" onclick="closeResultModal()" class="w-full mt-2 py-2 text-xs font-medium text-slate-500 hover:text-slate-800">Tutup</button>
+    </div>
+  </div>
+
+  <div id="qrModal" class="hidden fixed inset-0 z-[9997] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 text-center">
+      <div class="flex justify-between items-center"><h3 id="qrModalTitle" class="font-bold text-slate-900">QR Code Short Link</h3><button onclick="closeQrModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="qr-art-card inline-block mt-4"><div id="tableQr"></div><div class="text-center text-white mt-3"><div class="text-xs font-bold tracking-widest">SHORT LINK KELAS C</div><div class="text-[10px] text-sky-100 mt-1">Scan untuk mengunjungi tautan</div></div></div>
+      <p id="tableQrUrl" class="text-xs text-slate-500 break-all mt-3"></p>
+      <button onclick="downloadTableQr()" class="w-full mt-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh Barcode</button>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/40 backdrop-blur-[2px] items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5">
+      <div class="flex items-start gap-3">
+        <div class="h-10 w-10 shrink-0 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-circle-question text-lg"></i></div>
+        <div class="min-w-0">
+          <h3 id="confirmTitle" class="font-bold text-slate-900">Konfirmasi</h3>
+          <p id="confirmMessage" class="mt-1 text-sm leading-relaxed text-slate-600">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirmCancel" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button id="confirmAccept" type="button" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Ya, lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const CFG = window.SL_CONFIG || {};
     let allLinks = [];
@@ -313,12 +388,48 @@
       if (!el) return;
       if (alertTimer) clearTimeout(alertTimer);
       const styles = type === 'error'
-        ? 'bg-rose-50 border-rose-200 text-rose-700'
-        : 'bg-emerald-50 border-emerald-200 text-emerald-700';
-      el.className = `rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5 ${styles}`;
-      el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'} mt-0.5"></i><span>${escapeHtml(msg)}</span>`;
+        ? 'bg-rose-50/95 border-rose-200 text-rose-700'
+        : type === 'warning'
+          ? 'bg-amber-50/95 border-amber-200 text-amber-800'
+          : 'bg-emerald-50/95 border-emerald-200 text-emerald-700';
+      const icon = type === 'error' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check';
+      el.className = `fixed top-4 right-4 z-[10050] w-[calc(100%-2rem)] sm:w-auto sm:min-w-[300px] sm:max-w-md rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5 shadow-xl backdrop-blur-md transition-all duration-300 ${styles}`;
+      el.innerHTML = `<i class="fa-solid ${icon} mt-0.5"></i><span class="font-medium">${escapeHtml(msg)}</span>`;
       el.classList.remove('hidden');
-      alertTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+      el.style.animation = 'toastIn .22s ease-out both';
+      alertTimer = setTimeout(() => {
+        el.style.animation = 'toastOut .2s ease-in both';
+        setTimeout(() => el.classList.add('hidden'), 200);
+      }, 4200);
+    }
+
+    function validateAlias(showMessage = false) {
+      const input = document.getElementById('aliasInput');
+      const wrap = document.getElementById('aliasWrap');
+      const hint = document.getElementById('aliasHint');
+      if (!input || !wrap || !hint) return false;
+      const value = input.value;
+      const validChars = /^[a-zA-Z0-9_-]+$/.test(value);
+      const validLength = value.length >= 2 && value.length <= 80;
+      const valid = validChars && validLength;
+      if (!valid) {
+        wrap.classList.remove('border-slate-200','focus-within:border-sky-500','focus-within:ring-sky-500/30');
+        wrap.classList.add('border-rose-500','ring-2','ring-rose-100');
+        hint.className = 'text-[11px] text-rose-600 mt-1 font-medium';
+        hint.textContent = value.length === 0
+          ? 'Alias wajib diisi.'
+          : !validChars
+            ? 'Alias tidak valid. Gunakan hanya huruf, angka, strip (-), dan underscore (_). Spasi/simbol tidak diizinkan.'
+            : 'Alias harus terdiri dari 2 sampai 80 karakter.';
+        if (showMessage) showAlert(hint.textContent, 'error');
+      } else {
+        wrap.classList.remove('border-rose-500','ring-2','ring-rose-100');
+        wrap.classList.add('border-slate-200');
+        hint.className = 'text-[11px] text-emerald-600 mt-1 font-medium';
+        hint.textContent = 'Format alias valid.';
+      }
+      input.setAttribute('aria-invalid', String(!valid));
+      return valid;
     }
 
     function showLoading(message = 'Sedang memproses...') {
@@ -576,26 +687,55 @@
 
     function makeQr(containerId, url) {
       const box = document.getElementById(containerId);
+      if (!box) return;
       box.innerHTML = '';
+      box.className = 'qr-art-inner inline-flex items-center justify-center min-h-[248px] min-w-[248px]';
       if (typeof QRCode === 'undefined') {
         box.innerHTML = '<p class="text-xs text-rose-600">Library QR Code gagal dimuat. Periksa koneksi internet.</p>';
         return;
       }
+      box.style.position = 'relative';
       new QRCode(box, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
+      const mark = document.createElement('div');
+      mark.className = 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-xl bg-white p-1.5 shadow-md border border-slate-200';
+      mark.innerHTML = '<img src="/assets/favicon-shortlink.png" alt="Logo Kelas C" class="w-full h-full object-contain rounded-lg" />';
+      box.appendChild(mark);
     }
     function getQrCanvas(containerId) {
       const box = document.getElementById(containerId);
       return box?.querySelector('canvas') || null;
     }
-    function downloadQr(containerId, alias) {
-      const canvas = getQrCanvas(containerId);
-      if (!canvas) { showAlert('QR Code belum siap diunduh.', 'error'); return; }
+    async function downloadQr(containerId, alias) {
+      const qrCanvas = getQrCanvas(containerId);
+      if (!qrCanvas) { showAlert('QR Code belum siap diunduh.', 'error'); return; }
+      const out = document.createElement('canvas');
+      out.width = 720; out.height = 860;
+      const ctx = out.getContext('2d');
+      const gradient = ctx.createLinearGradient(0,0,720,860);
+      gradient.addColorStop(0,'#0a274c'); gradient.addColorStop(1,'#12648a');
+      ctx.fillStyle = gradient; ctx.fillRect(0,0,720,860);
+      ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.beginPath(); ctx.arc(650,95,180,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 38px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('SHORT LINK KELAS C',360,92);
+      ctx.font = '24px Arial'; ctx.fillStyle = '#dbeafe'; ctx.fillText('S.CARINGSOULSC.MY.ID',360,132);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(78,175,564,530,30); ctx.fill();
+      ctx.drawImage(qrCanvas,130,220,460,460);
+      try {
+        const logo = new Image();
+        logo.src = '/assets/favicon-shortlink.png';
+        await new Promise((resolve,reject)=>{ logo.onload=resolve; logo.onerror=reject; });
+        ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.roundRect(319,409,82,82,18); ctx.fill();
+        ctx.drawImage(logo,326,416,68,68);
+      } catch (_) {}
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px Arial'; ctx.fillText('/'+String(alias||'shortlink'),360,770);
+      ctx.font = '20px Arial'; ctx.fillStyle = '#dbeafe'; ctx.fillText('Pindai untuk membuka tautan',360,812);
       const link = document.createElement('a');
-      link.href = canvas.toDataURL('image/png');
+      link.href = out.toDataURL('image/png');
       link.download = `QR-${String(alias || 'shortlink').replace(/[^a-z0-9_-]/gi, '-')}.png`;
       document.body.appendChild(link); link.click(); link.remove();
-      showAlert('QR Code berhasil diunduh.');
+      showAlert('QR Code berhasil diunduh dalam desain branded.');
     }
+
     function showResultModal(item, wasEdit = false) {
       activeQrUrl = item.short_url;
       document.getElementById('resultTitle').textContent = wasEdit ? 'Short link berhasil diperbarui!' : 'Short link berhasil dibuat!';
@@ -664,6 +804,10 @@
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
+      if (!validateAlias(true)) {
+        document.getElementById('aliasInput')?.focus();
+        return;
+      }
       const mode = document.querySelector('input[name="redirect_mode"]:checked')?.value || 'splash';
       const payload = {
         action: editingLinkId ? 'update' : 'create',
@@ -680,10 +824,10 @@
         const data = await apiPost(payload);
         if (data.ok) {
           const wasEdit = Boolean(editingLinkId);
-          const savedItem = wasEdit
+          const savedItem = data.item || (wasEdit
             ? { ...allLinks.find(x => String(x.id) === String(editingLinkId)), ...payload,
                 short_url: `${location.origin}/${payload.alias}`, alias: payload.alias, target_url: payload.target_url, title: payload.title || payload.alias, mode }
-            : data.item;
+            : { ...payload, short_url: `${location.origin}/${payload.alias}` });
           cancelEditMode();
           await loadLinks();
           showAlert(wasEdit ? 'Short link berhasil diperbarui.' : 'Short link berhasil dibuat.');
@@ -698,69 +842,9 @@
       }
     });
 
+    document.getElementById('aliasInput')?.addEventListener('input', () => validateAlias(false));
+    document.getElementById('aliasInput')?.addEventListener('blur', () => validateAlias(false));
     init();
   </script>
-
-  <!-- Global loading overlay: satu overlay untuk semua request API -->
-  <div id="globalLoading" class="hidden fixed inset-0 z-[9998] bg-slate-950/35 backdrop-blur-[2px] flex items-center justify-center p-4" aria-live="polite" aria-busy="true">
-    <div class="w-full max-w-xs rounded-2xl bg-white shadow-2xl border border-slate-200 p-6 text-center">
-      <div class="mx-auto mb-4 h-11 w-11 rounded-full border-4 border-sky-100 border-t-sky-700 animate-spin"></div>
-      <p id="globalLoadingTitle" class="text-sm font-bold text-slate-900">Sedang memproses...</p>
-      <p id="globalLoadingText" class="mt-1 text-xs text-slate-500">Mohon tunggu sebentar.</p>
-    </div>
-  </div>
-
-  <!-- Konfirmasi internal, tidak memakai window.confirm() -->
-  <div id="resultModal" class="hidden fixed inset-0 z-[9998] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 sm:p-6">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3"><i class="fa-solid fa-check text-xl"></i></div>
-          <h3 id="resultTitle" class="text-lg font-bold text-slate-900">Short link berhasil dibuat!</h3>
-          <p id="resultDescription" class="text-sm text-slate-500 mt-1">Short link siap digunakan.</p>
-        </div>
-        <button type="button" onclick="closeResultModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-2">
-        <a id="resultShortUrl" href="#" target="_blank" rel="noopener" class="min-w-0 flex-1 text-sm font-semibold text-sky-700 break-all"></a>
-        <button type="button" onclick="copyResultUrl()" class="shrink-0 rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-sky-50"><i class="fa-regular fa-copy mr-1"></i>Salin</button>
-      </div>
-      <div class="mt-4 flex flex-col items-center">
-        <div id="resultQr" class="bg-white p-3 rounded-xl border border-slate-200"></div>
-        <p class="text-[11px] text-slate-500 mt-2">QR Code untuk membuka short link</p>
-      </div>
-      <div class="mt-5 grid grid-cols-2 gap-2">
-        <button type="button" onclick="copyResultUrl()" class="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-3 py-2.5 text-sm font-semibold"><i class="fa-regular fa-copy mr-1"></i>Salin Link</button>
-        <button type="button" onclick="downloadResultQr()" class="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh QR</button>
-      </div>
-      <button type="button" onclick="closeResultModal()" class="w-full mt-2 py-2 text-xs font-medium text-slate-500 hover:text-slate-800">Tutup</button>
-    </div>
-  </div>
-
-  <div id="qrModal" class="hidden fixed inset-0 z-[9997] bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 text-center">
-      <div class="flex justify-between items-center"><h3 id="qrModalTitle" class="font-bold text-slate-900">QR Code Short Link</h3><button onclick="closeQrModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-400"><i class="fa-solid fa-xmark"></i></button></div>
-      <div id="tableQr" class="inline-block bg-white border border-slate-200 rounded-xl p-3 mt-4"></div>
-      <p id="tableQrUrl" class="text-xs text-slate-500 break-all mt-3"></p>
-      <button onclick="downloadTableQr()" class="w-full mt-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-4 py-2.5 text-sm font-semibold"><i class="fa-solid fa-download mr-1"></i>Unduh Barcode</button>
-    </div>
-  </div>
-
-  <div id="confirmModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/40 backdrop-blur-[2px] items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5">
-      <div class="flex items-start gap-3">
-        <div class="h-10 w-10 shrink-0 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-circle-question text-lg"></i></div>
-        <div class="min-w-0">
-          <h3 id="confirmTitle" class="font-bold text-slate-900">Konfirmasi</h3>
-          <p id="confirmMessage" class="mt-1 text-sm leading-relaxed text-slate-600">Apakah Anda yakin?</p>
-        </div>
-      </div>
-      <div class="mt-5 flex justify-end gap-2">
-        <button id="confirmCancel" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
-        <button id="confirmAccept" type="button" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Ya, lanjutkan</button>
-      </div>
-    </div>
-  </div>
-
 </body>
 </html>
