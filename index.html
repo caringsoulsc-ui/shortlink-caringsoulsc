@@ -564,6 +564,20 @@
       }
     }
 
+    // Selalu bawa pengguna kembali ke halaman Short Link setelah login SSO.
+    // Hapus token lama dari URL agar tidak ikut tersimpan sebagai return URL.
+    function getShortlinkReturnUrl() {
+      const returnUrl = new URL(window.location.href);
+      returnUrl.searchParams.delete('sso_token');
+      return returnUrl.toString();
+    }
+
+    function buildSsoLoginUrl() {
+      const loginUrl = new URL(CFG.SSO_LOGIN_URL);
+      loginUrl.searchParams.set('next', getShortlinkReturnUrl());
+      return loginUrl.toString();
+    }
+
     function forceSsoRelogin() {
       const now = Date.now();
       const lastBounce = Number(sessionStorage.getItem('cs_sso_bounce_ts') || '0');
@@ -582,8 +596,7 @@
         return;
       }
       sessionStorage.setItem('cs_sso_bounce_ts', String(now));
-      const nextUrl = encodeURIComponent(window.location.href);
-      window.location.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
+      window.location.href = buildSsoLoginUrl();
     }
 
     function clearShortlinkSession() {
@@ -599,7 +612,7 @@
 
     function ssoLogout() {
       clearShortlinkSession();
-      window.location.href = `${CFG.SSO_LOGIN_URL}`;
+      window.location.replace(buildSsoLoginUrl());
     }
 
     function recordShortlinkActivity() {
@@ -620,7 +633,7 @@
       if (idleLogoutStarted) return;
       idleLogoutStarted = true;
       clearShortlinkSession();
-      window.location.replace(CFG.SSO_LOGIN_URL);
+      window.location.replace(buildSsoLoginUrl());
     }
 
     function checkShortlinkIdleSession() {
@@ -670,8 +683,7 @@
     function init() {
       const hasSession = readSsoFromBrowser();
       const loginBtn = document.getElementById('ssoLoginBtn');
-      const nextUrl = encodeURIComponent(window.location.href);
-      if (loginBtn) loginBtn.href = `${CFG.SSO_LOGIN_URL}?next=${nextUrl}`;
+      if (loginBtn) loginBtn.href = buildSsoLoginUrl();
 
       if (!hasSession) {
         document.getElementById('authGate').classList.remove('hidden');
