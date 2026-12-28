@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Short Link — Sistem Informasi Kelas C</title>
-  <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon-shortlink.png" />
-  <link rel="apple-touch-icon" href="/assets/favicon-shortlink.png" />
-  <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <script src="/assets/config.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -21,6 +19,10 @@
     .qr-art-card { background:linear-gradient(145deg,#0a274c,#124b78 58%,#0b6b91); border-radius:20px; padding:18px; box-shadow:0 14px 32px rgba(10,39,76,.20); }
     .qr-art-inner { position:relative; background:#fff; border-radius:14px; padding:14px; border:1px solid rgba(255,255,255,.7); }
   </style>
+  <!-- Favicon lokal: ICO untuk kompatibilitas browser, PNG sebagai fallback -->
+  <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon-shortlink.png?v=6" />
+  <link rel="apple-touch-icon" href="/assets/favicon-shortlink.png?v=6" />
 </head>
 <body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col">
 
